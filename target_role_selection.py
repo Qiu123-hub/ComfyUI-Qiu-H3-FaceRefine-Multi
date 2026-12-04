@@ -207,3 +207,65 @@ class PromptRoleFaceJobs(FaceJobsSix):
                                          max_new_content_seconds, handoff_context_seconds, crop_factor,
                                          0, 0, False, 0, 0, smooth_window, size_smooth_window,
                                          _progressive=True, _track_plan=(segments, tracks, states))
+
+
+class PromptMatchedFaceJobs(PromptFaceMapping):
+    """Match with the original evidence, then combine detections without changing identities."""
+
+    ALLOW_OVERLAPS = True
+    RETURN_TYPES = PromptFaceMapping.RETURN_TYPES + PromptRoleFaceJobs.RETURN_TYPES
+    RETURN_NAMES = PromptFaceMapping.RETURN_NAMES + PromptRoleFaceJobs.RETURN_NAMES
+    OUTPUT_IS_LIST = (False, False, False) + PromptRoleFaceJobs.OUTPUT_IS_LIST
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        inputs = super().INPUT_TYPES()
+        inputs["required"]["face_pick"] = ("H3FACEPICK",)
+        return inputs
+
+    def run(self, stage2_images, transforms, plan_report, face_pick, stage12_prompt, **inputs):
+        images, pick = _scalar(stage2_images), _scalar(face_pick)
+        if pick["frames"] != len(images):
+            raise ValueError("画面和人脸检测框须来自同一个二采上传节点。")
+        assignments, original_report, _ = super().run(
+            stage2_images=stage2_images, transforms=transforms, plan_report=plan_report,
+            stage12_prompt=stage12_prompt, **inputs,
+        )
+        detections = defaultdict(dict)
+        for job in transforms:
+            for record in job["multi_face_tracks"]:
+                track_id = record["track_id"]
+                if track_id in assignments:
+                    for i, frame in enumerate(job["source"][:job["valid_frames"]]):
+                        detection = record["detections"][i]
+                        if detection is not None:
+                            detections[track_id].setdefault(frame, detection)
+        tracks = []
+        for track_id, measured in detections.items():
+            track = to_track(track_id, {frame: box for frame, (box, _) in measured.items()}, len(images))
+            for frame, (_, confidence) in measured.items():
+                track.confidences[frame] = confidence
+            tracks.append(track)
+        roles, conflicts = merge_roles(tracks, assignments)
+
+        planner = json.loads(_scalar(plan_report))
+        settings = planner["configuration"]
+        packet = dict(roles=roles, segments=pick["segments"] or [(0, len(images))], shape=tuple(images.shape[:3]))
+        jobs = PromptRoleFaceJobs().run(
+            images, packet, planner["source"]["fps"], settings["faces_per_atlas"], settings["atlas_size"],
+            settings["crop_factor"], settings["smooth_window"], settings["size_smooth_window"],
+            settings["max_window_seconds"], settings["window_overlap_seconds"],
+        )
+        notes = [f"去重后确认 {len(roles)} 人", original_report]
+        script = str(_scalar(stage12_prompt) or "")
+        wanted = expected_pictures(script)
+        photos = picture_numbers(script, inputs)
+        for picture in sorted(set(wanted) | roles.keys()):
+            status = f"保留 {len(roles[picture])} 帧" if picture in roles else "未确认"
+            if picture not in photos:
+                status = "缺参考图"
+            if conflicts.get(picture):
+                status += f"，跳过 {conflicts[picture]} 个冲突帧"
+            notes.append(f"Picture {picture} · {status}")
+        mapping = {p: p for p in roles}
+        return mapping, "\n".join(notes), bool(mapping), *jobs

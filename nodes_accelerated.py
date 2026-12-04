@@ -281,6 +281,8 @@ class H3AcceleratedFaceJobs:
                         "boxes": crop_boxes,
                         "face_rect": face_rects,
                         "detected": record_detected,
+                        "detections": [(track.boxes[i], track.confidences[i]) if found else None
+                                       for i, found in zip(padded_source, record_detected, strict=True)],
                         "weights": record_weights,
                         "origin": (int(origin_x), int(origin_y)),
                     })
@@ -368,6 +370,9 @@ class H3AcceleratedFaceJobs:
                 "atlas_size": int(atlas_size),
                 "max_window_seconds": float(max_window_seconds),
                 "window_overlap_seconds": float(window_overlap_seconds),
+                "crop_factor": float(crop_factor),
+                "smooth_window": int(smooth_window),
+                "size_smooth_window": int(size_smooth_window),
             },
             "tracks": track_data,
             "selected_track_ids": [track.track_id for track in selected],

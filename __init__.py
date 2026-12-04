@@ -18,7 +18,7 @@ from .portrait_nodes import (
 from .inplace_faces import InPlaceFaceComposite, InPlaceFaceMask
 from .prompt_mapping import PromptFaceMapping, PromptMappedDenoise, PromptMappedMerge
 from .source_face_projection import AutoVisionSourceRoleMapper, ProjectedFaceJobs, RedetectedFaceJobs, SourceRoleMapper
-from .target_role_selection import PromptRoleFaceJobs, PromptRoleSelection
+from .target_role_selection import PromptMatchedFaceJobs, PromptRoleFaceJobs, PromptRoleSelection
 
 
 NODE_CLASS_MAPPINGS = {
@@ -46,6 +46,7 @@ NODE_CLASS_MAPPINGS = {
     "QiuH3FaceSelectFrameRate": FaceSelectFrameRate,
     "QiuH3PromptRoleSelection": PromptRoleSelection,
     "QiuH3PromptRoleFaceJobs": PromptRoleFaceJobs,
+    "QiuH3PromptMatchedFaceJobs": PromptMatchedFaceJobs,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = dict(zip(NODE_CLASS_MAPPINGS, (
@@ -73,4 +74,5 @@ NODE_DISPLAY_NAME_MAPPINGS = dict(zip(NODE_CLASS_MAPPINGS, (
     "H3 · 视频和检测框同步转帧率",
     "H3 · 按提示词在二采找角色",
     "H3 · 只打包已确认角色",
+    "H3 · 旧版匹配后按角色去重",
 )))

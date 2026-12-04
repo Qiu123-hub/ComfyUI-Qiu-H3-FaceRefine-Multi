@@ -213,6 +213,7 @@ class PromptFaceMapping:
     RETURN_TYPES = (MAPPING_TYPE, "STRING", "BOOLEAN")
     RETURN_NAMES = ("mapping", "report", "has_matches")
     FUNCTION = "run"
+    ALLOW_OVERLAPS = False
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -239,7 +240,7 @@ class PromptFaceMapping:
         sheets = evidence_images(_scalar(stage2_images), _scalar(original_images), tracks, pictures)
         answer = local_match(_scalar(model), _scalar(mmproj), _scalar(vram_gb), script,
                              pictures, tracks, sheets, _scalar(unique_id) or "prompt-face-mapping")
-        assignments, reasons = read_matches(answer, tracks, pictures)
+        assignments, reasons = read_matches(answer, tracks, pictures, allow_overlaps=self.ALLOW_OVERLAPS)
         report = "\n".join(f"轨迹 {track} → {f'Picture {assignments[track]}' if track in assignments else '未确认 · 跳过'}"
                            + (f" | {reasons[track]}" if reasons.get(track) else "") for track in allowed)
         return assignments, report, bool(assignments)
